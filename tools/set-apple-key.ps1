@@ -3,11 +3,11 @@
 # to GitHub's encrypted secrets and never printed. Run with:
 #   powershell -NoProfile -STA -ExecutionPolicy Bypass -File tools\set-apple-key.ps1
 
-param([switch]$NoBrowser)
+param([switch]$NoBrowser, [string]$Repo = 'mcaterino_microsoft/bro-app')
 $ErrorActionPreference = 'Stop'
-$repo = 'Maxymibus/bro-app'
-# Use the Maxymibus GitHub login for this script only, whichever gh account is active.
-$env:GH_TOKEN = (gh auth token --user Maxymibus)
+$repo = $Repo
+# Use the repo owner's GitHub login for this script only, whichever gh account is active.
+$env:GH_TOKEN = (gh auth token --user ($repo -split '/')[0])
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName Microsoft.VisualBasic
 
