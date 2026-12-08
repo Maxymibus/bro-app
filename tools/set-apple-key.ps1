@@ -3,6 +3,7 @@
 # to GitHub's encrypted secrets and never printed. Run with:
 #   powershell -NoProfile -STA -ExecutionPolicy Bypass -File tools\set-apple-key.ps1
 
+param([switch]$NoBrowser)
 $ErrorActionPreference = 'Stop'
 $repo = 'Maxymibus/bro-app'
 Add-Type -AssemblyName System.Windows.Forms
@@ -10,7 +11,7 @@ Add-Type -AssemblyName Microsoft.VisualBasic
 
 # Apple's key page: create a new key here if you can't find the old .p8 (Apple lets you download it only once).
 # The Issuer ID is shown at the top of the same page.
-Start-Process 'https://appstoreconnect.apple.com/access/integrations/api'
+if (-not $NoBrowser) { Start-Process 'https://appstoreconnect.apple.com/access/integrations/api' }
 
 $owner = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true }
 
@@ -18,7 +19,11 @@ $dlg = New-Object System.Windows.Forms.OpenFileDialog
 $dlg.Title = 'Select your App Store Connect key (AuthKey_XXXXXXXXXX.p8)'
 $dlg.Filter = 'App Store Connect key (*.p8)|*.p8|All files (*.*)|*.*'
 $dlg.InitialDirectory = Join-Path $env:USERPROFILE 'Downloads'
-if ($dlg.ShowDialog($owner) -ne [System.Windows.Forms.DialogResult]::OK) { Write-Host 'No file chosen. Nothing changed.'; exit 1 }
+# Cancelled (e.g. to make a new key first)? Ask instead of quitting, so you can pick the file once it's downloaded.
+while ($dlg.ShowDialog($owner) -ne [System.Windows.Forms.DialogResult]::OK) {
+  $again = [System.Windows.Forms.MessageBox]::Show($owner, "No key chosen.`n`nIf you're creating a new key, download it from the page that opened, then click Yes to pick it.", 'Bro', 'YesNo')
+  if ($again -ne 'Yes') { Write-Host 'No file chosen. Nothing changed.'; exit 1 }
+}
 $path = $dlg.FileName
 
 $p8 = Get-Content -Raw -LiteralPath $path
