@@ -9,7 +9,7 @@ import { useApp } from '../../state/AppContext';
 import { colors, font } from '../../theme';
 
 export default function Settings() {
-  const { language, setLanguage, children } = useApp();
+  const { language, setLanguage, children, signedIn, signOut } = useApp();
   const [key, setKey] = useState('');
   const [hasKey, setHasKey] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -55,7 +55,7 @@ export default function Settings() {
             <View key={c.id} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               <T weight="bold">{c.name}</T>
               <T style={{ color: colors.muted, fontSize: 13 }}>
-                {c.group} · {c.institution}
+                {c.group === c.institution ? c.institution : `${c.group} · ${c.institution}`}
               </T>
             </View>
           ))}
@@ -84,11 +84,20 @@ export default function Settings() {
         </Card>
 
         <SectionLabel>Aula</SectionLabel>
-        <Card style={{ flexDirection: 'row', gap: 12 }}>
-          <Icon name="lock" color={colors.purple} />
-          <T style={{ flex: 1, fontSize: 13, color: colors.inkSoft, lineHeight: 19 }}>
-            Showing example data. Signing in with your MitID is the next step to build.
-          </T>
+        <Card style={{ gap: 12 }}>
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            <Icon name="lock" color={colors.purple} />
+            <T style={{ flex: 1, fontSize: 13, color: colors.inkSoft, lineHeight: 19 }}>
+              {signedIn
+                ? "Signed in with MitID. Your Aula sign-in is kept in this iPhone's keychain and renews itself."
+                : "Showing example data. Sign in with MitID on Aula's own page to see your children's real messages and schedule."}
+            </T>
+          </View>
+          {signedIn ? (
+            <Button kind="ghost" label="Sign out of Aula" onPress={signOut} />
+          ) : (
+            <Button label="Sign in with MitID" onPress={() => router.push('/aula-login')} />
+          )}
         </Card>
 
         <Button

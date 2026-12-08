@@ -2,7 +2,7 @@
 
 A personal iPhone app that shows your children's Aula messages and school schedule in your own language, and sends your replies to the teacher in Danish.
 
-Status: the screens, translation and calendar export work with example data for two children. Signing in to Aula with MitID is the next step (see below).
+Status: sign in to Aula with MitID (Settings → Sign in with MitID) to see your real messages and schedule; without signing in the app shows example data for two children. Replies are copied in Danish and Aula opens for you to paste them, because sending through Aula is not built yet.
 
 ## Run it on your iPhone (no Mac needed)
 
@@ -27,6 +27,10 @@ The PC must stay on while you use the app this way. To install Bro as a normal a
 - `src/calendar/ics.ts`: builds an `.ics` file that the iPhone share sheet can add to Calendar, Google or Outlook.
 - Secrets (the Claude key, later the Aula tokens) are kept in the iPhone keychain through `expo-secure-store`.
 
-## Next: real Aula data
+## How the Aula sign-in works
 
-Port the MitID login and Aula client from [aula-mcp](https://github.com/JLervad/aula-mcp) (MIT licence, cloned at `C:\dev\aula-mcp`) into `src/data/aula/`, so the login runs on the phone itself. The phone's Danish connection avoids STIL's block on cloud servers. Replies may only be possible as "copy in Danish and paste into Aula" until sending is confirmed to work.
+- `src/app/aula-login.tsx` opens Aula's own login page in a web view (OAuth with PKCE, the same client the Aula web app uses). You pick MitID and approve in the MitID app as usual; Bro never sees your MitID details.
+- When Aula redirects to `https://app-private.aula.dk?code=…`, the app stops there and exchanges the code for tokens (`src/data/aula/auth.ts`). Tokens live in the iPhone keychain and refresh themselves.
+- `src/data/aula/client.ts` calls `https://www.aula.dk/api/v{N}/`, probing for the API version when Aula moves it (it changes 1–2 times a year). `src/data/aula/source.ts` maps children, threads and calendar onto the app's own types. It only reads; it never changes anything in Aula.
+- Logic and constants are adapted from [aula-mcp](https://github.com/JLervad/aula-mcp) (MIT).
+- This is unofficial and uses your own login on your own phone. If Aula changes its login or API, this part may stop working until it is updated.

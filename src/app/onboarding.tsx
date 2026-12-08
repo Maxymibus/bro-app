@@ -17,6 +17,12 @@ export default function Onboarding() {
     router.replace('/home');
   };
 
+  const signIn = async () => {
+    await setOnboarded(true);
+    router.replace('/home');
+    router.push('/aula-login');
+  };
+
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.ground }} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
       <View style={{ backgroundColor: colors.purple, borderBottomLeftRadius: 36, borderBottomRightRadius: 36, paddingTop: insets.top + 24, paddingHorizontal: 28, paddingBottom: 32, gap: 14 }}>
@@ -24,7 +30,7 @@ export default function Onboarding() {
           Bro
         </T>
         <T weight="extrabold" style={{ color: '#FFFFFF', fontSize: 28, lineHeight: 34 }}>
-          Your child's school, in your language
+          Your child&apos;s school, in your language
         </T>
         <T style={{ color: colors.purpleOnDark, fontSize: 15, lineHeight: 22 }}>
           Read every message from Aula in your language. Reply in your language. The teacher gets it in Danish.
@@ -65,10 +71,8 @@ export default function Onboarding() {
         </View>
 
         <View style={{ marginTop: 10, gap: 10 }}>
-          <Button kind="dark" label="Try it with example data" onPress={start} />
-          <T style={{ fontSize: 12.5, color: colors.muted, textAlign: 'center', lineHeight: 19 }}>
-            Signing in to Aula with your MitID comes next. Until then the app shows made-up messages for two children.
-          </T>
+          <Button kind="dark" label="Sign in to Aula with MitID" onPress={signIn} />
+          <Button kind="ghost" label="Try it with example data" onPress={start} />
         </View>
 
         <Card style={{ flexDirection: 'row', gap: 12, marginTop: 8 }}>

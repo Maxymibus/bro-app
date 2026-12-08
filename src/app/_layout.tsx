@@ -30,6 +30,7 @@ export default function RootLayout() {
         <Stack.Screen name="onboarding" />
         <Stack.Screen name="thread/[id]" />
         <Stack.Screen name="export" />
+        <Stack.Screen name="aula-login" />
       </Stack>
     </AppProvider>
   );

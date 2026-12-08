@@ -55,7 +55,10 @@ export default function Schedule() {
   useEffect(() => {
     const end = new Date(monday);
     end.setDate(monday.getDate() + 7);
-    source.events(monday, end).then(setEvents);
+    source
+      .events(monday, end)
+      .then(setEvents)
+      .catch(() => setEvents([]));
   }, [source, monday, refreshKey]);
 
   const days = [0, 1, 2, 3, 4].map((i) => {

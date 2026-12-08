@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '../../components/Icon';
@@ -56,10 +56,11 @@ function Bubble({ m }: { m: Message }) {
 export default function ThreadScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
-  const { source, language, refresh } = useApp();
+  const { source, language, refresh, signedIn } = useApp();
   const [thread, setThread] = useState<Thread>();
   const [draft, setDraft] = useState('');
-  const [danish, setDanish] = useState('');
+  const [translation, setTranslation] = useState({ for: '', text: '' });
+  const danish = translation.for === draft.trim() ? translation.text : '';
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
 
@@ -70,11 +71,11 @@ export default function ThreadScreen() {
 
   // Translate the reply a moment after the parent stops typing.
   useEffect(() => {
-    setDanish('');
-    if (!draft.trim()) return;
+    const text = draft.trim();
+    if (!text) return;
     const timer = setTimeout(() => {
-      toDanish(draft.trim(), language.name)
-        .then(setDanish)
+      toDanish(text, language.name)
+        .then((t) => setTranslation({ for: text, text: t }))
         .catch((e: Error) => setNote(e.message === 'NO_API_KEY' ? 'Add a Claude API key in Settings to translate.' : 'Translation failed. Try again.'));
     }, 700);
     return () => clearTimeout(timer);
@@ -86,12 +87,12 @@ export default function ThreadScreen() {
     const sent = await source.reply(id, danish);
     if (!sent) {
       await Clipboard.setStringAsync(danish);
-      setNote('Copied in Danish. Paste it into your reply in the Aula app.');
+      setNote('Copied in Danish. Paste it into your reply in Aula.');
+      Linking.openURL('https://www.aula.dk/portal/').catch(() => undefined);
     } else {
       setNote('');
     }
     setDraft('');
-    setDanish('');
     setBusy(false);
     await load();
     refresh();
@@ -140,7 +141,7 @@ export default function ThreadScreen() {
           </View>
         ) : null}
         {note ? <T style={{ fontSize: 12.5, color: colors.muted }}>{note}</T> : null}
-        <Button label="Send in Danish" onPress={send} disabled={!danish || busy} icon={<Icon name="send" color="#FFFFFF" size={18} width={2.2} />} />
+        <Button label={signedIn ? 'Copy in Danish & open Aula' : 'Send in Danish'} onPress={send} disabled={!danish || busy} icon={<Icon name="send" color="#FFFFFF" size={18} width={2.2} />} />
       </View>
     </KeyboardAvoidingView>
   );

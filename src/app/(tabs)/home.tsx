@@ -33,9 +33,16 @@ function Tile({ label, icon, tint, badge, onPress }: { label: string; icon: Icon
 export default function Home() {
   const { source, children, childFilter, refreshKey } = useApp();
   const [threads, setThreads] = useState<Thread[]>([]);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    source.threads().then(setThreads);
+    source
+      .threads()
+      .then((t) => {
+        setThreads(t);
+        setError('');
+      })
+      .catch((e: Error) => setError(e.message === 'SIGNED_OUT' ? 'Your Aula sign-in ran out. Sign in again in Settings.' : `Could not load messages: ${e.message}`));
   }, [source, refreshKey]);
 
   const shown = threads.filter((t) => childFilter === 'all' || t.childIds.includes(childFilter));
@@ -56,6 +63,7 @@ export default function Home() {
       </View>
 
       <View style={{ paddingHorizontal: 20, gap: 10 }}>
+        {error ? <T style={{ fontSize: 13, color: colors.muted }}>{error}</T> : null}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
           <T weight="extrabold" style={{ fontSize: 17 }}>
             New for you
