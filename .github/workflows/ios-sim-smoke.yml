@@ -1,0 +1,70 @@
+# Launch Bro in the iPhone simulator on a GitHub Mac and collect its console log and any crash report.
+# Used to find launch crashes without an iPhone or a Mac. Manual: Actions → "iOS simulator smoke test".
+name: iOS simulator smoke test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/first-app]
+    paths: ['.github/workflows/ios-sim-smoke.yml']
+
+jobs:
+  smoke:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Xcode 26
+        run: |
+          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install packages
+        run: |
+          sed -i '' 's#https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/#https://registry.npmjs.org/#g' package-lock.json
+          npm ci --no-audit --no-fund
+
+      - name: Create the iOS project
+        run: npx expo prebuild --platform ios --clean --no-install && cd ios && pod install
+
+      # Release configuration, so the JS bundle is embedded exactly like the TestFlight build.
+      - name: Build for the simulator
+        working-directory: ios
+        run: |
+          WS=$(ls -d *.xcworkspace | head -1); SCHEME="${WS%.xcworkspace}"
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build | tail -50
+
+      - name: Launch and collect logs
+        run: |
+          APP=$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Release-iphonesimulator/*.app | head -1)
+          echo "App: $APP"
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$APP"
+          mkdir -p logs
+          xcrun simctl spawn "$UDID" log stream --style compact --level debug --predicate 'process == "Bro" OR eventMessage CONTAINS[c] "Bro"' > logs/console.txt 2>&1 &
+          LOGPID=$!
+          sleep 3
+          xcrun simctl launch "$UDID" com.maxymibus.bro || true
+          sleep 40
+          xcrun simctl io "$UDID" screenshot logs/screen.png || true
+          kill $LOGPID || true
+          cp ~/Library/Logs/DiagnosticReports/Bro* logs/ 2>/dev/null || true
+          echo "=== crash reports ==="; ls -la logs
+          for f in logs/Bro*; do [ -f "$f" ] && head -120 "$f"; done
+          echo "=== console (errors) ==="
+          grep -iE "error|exception|fatal|terminat|abort|unhandled|crash" logs/console.txt | head -80
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sim-logs
+          path: logs/

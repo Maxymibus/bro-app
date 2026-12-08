@@ -9,6 +9,7 @@ name: iOS → TestFlight
 on:
   push:
     branches: [main, feat/first-app]
+    paths-ignore: ['.github/workflows/ios-sim-smoke.yml', 'tools/**', 'README.md']
   workflow_dispatch:
     inputs:
       marketing_version:
