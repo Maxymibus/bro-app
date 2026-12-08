@@ -47,7 +47,14 @@ jobs:
         run: |
           APP=$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Release-iphonesimulator/*.app | head -1)
           echo "App: $APP"
-          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
+          # Newest iOS runtime on the runner (the crash shows on iOS 27, not on iOS 18).
+          xcrun simctl list runtimes
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys,re
+          d=json.load(sys.stdin)['devices']
+          ver=lambda k: tuple(int(x) for x in re.findall(r'iOS-(\d+)-(\d+)', k)[0]) if re.search(r'iOS-\d+-\d+', k) else (0,0)
+          k=max((k for k,v in d.items() if 'iOS' in k and any(x['name'].startswith('iPhone') for x in v)), key=ver)
+          print(next(x['udid'] for x in d[k] if x['name'].startswith('iPhone')), file=sys.stdout); print('runtime', k, file=sys.stderr)")
           xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" "$APP"
           mkdir -p logs

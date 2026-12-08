@@ -11,6 +11,9 @@ import { useEffect } from 'react';
 import { AppProvider } from '../state/AppContext';
 import { colors } from '../theme';
 
+// A screen that throws while rendering shows the error with a Retry button instead of closing the app.
+export { ErrorBoundary } from 'expo-router';
+
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {

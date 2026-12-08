@@ -1,7 +1,7 @@
 {
   "name": "bro-app",
   "version": "1.0.0",
-  "main": "expo-router/entry",
+  "main": "index.js",
   "dependencies": {
     "@anthropic-ai/sdk": "^1.15.0",
     "@expo-google-fonts/plus-jakarta-sans": "^0.4.2",
