@@ -4,6 +4,9 @@ name: App Store Connect status
 
 on:
   workflow_dispatch:
+  push:
+    branches: [feat/first-app]
+    paths: ['.github/workflows/asc-status.yml']
 
 jobs:
   status:
