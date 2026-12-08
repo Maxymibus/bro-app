@@ -1,0 +1,39 @@
+# Shows Bro's latest builds in App Store Connect: processing state, TestFlight state, and whether
+# the "Me" group has them. Read-only. Manual: Actions → "App Store Connect status".
+name: App Store Connect status
+
+on:
+  workflow_dispatch:
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Builds and TestFlight state
+        env:
+          APPSTORE_P8: ${{ secrets.APPSTORE_P8 }}
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+        run: |
+          pip install -q pyjwt cryptography requests
+          python3 - <<'PY'
+          import os, time, jwt, requests
+          now = int(time.time())
+          token = jwt.encode({"iss": os.environ["APPSTORE_ISSUER_ID"], "iat": now, "exp": now + 600, "aud": "appstoreconnect-v1"},
+                             os.environ["APPSTORE_P8"], algorithm="ES256", headers={"kid": os.environ["APPSTORE_KEY_ID"], "typ": "JWT"})
+          h = {"Authorization": f"Bearer {token}"}
+          api = "https://api.appstoreconnect.apple.com/v1"
+          app = requests.get(f"{api}/apps?filter[bundleId]=com.maxymibus.bro", headers=h, timeout=30).json()["data"][0]
+          print("App:", app["attributes"]["name"], app["id"])
+          builds = requests.get(f"{api}/builds?filter[app]={app['id']}&sort=-uploadedDate&limit=5&include=buildBetaDetail,betaGroups",
+                                headers=h, timeout=30).json()
+          details = {i["id"]: i["attributes"] for i in builds.get("included", []) if i["type"] == "buildBetaDetails"}
+          for b in builds["data"]:
+              a = b["attributes"]
+              bd = b["relationships"]["buildBetaDetail"]["data"]
+              beta = details.get(bd["id"], {}) if bd else {}
+              groups = requests.get(f"{api}/builds/{b['id']}/betaGroups", headers=h, timeout=30).json().get("data", [])
+              print(f"build {a['version']}: processing={a['processingState']} uploaded={a['uploadedDate']} expired={a['expired']} "
+                    f"internal={beta.get('internalBuildState')} groups={[g['attributes']['name'] for g in groups]} "
+                    f"encryption={a.get('usesNonExemptEncryption')}")
+          PY
