@@ -1,0 +1,155 @@
+# Bro iOS → TestFlight. Same approach as weself/miself: a GitHub Mac builds the app, signs it with Xcode
+# automatic signing through the App Store Connect API key, and uploads it to TestFlight. No Mac needed.
+# Runs on every push to main and feat/first-app, or by hand: Actions → "iOS → TestFlight" → Run workflow.
+#
+# Secrets (same values as in Maxymibus/weself): APPSTORE_P8, APPSTORE_KEY_ID, APPSTORE_ISSUER_ID.
+# Before the first run: the app record must exist in App Store Connect with bundle ID com.maxymibus.bro.
+name: iOS → TestFlight
+
+on:
+  push:
+    branches: [main, feat/first-app]
+  workflow_dispatch:
+    inputs:
+      marketing_version:
+        description: 'Version (e.g. 1.0)'
+        required: true
+        default: '1.0'
+
+concurrency:
+  group: testflight
+  cancel-in-progress: true
+
+env:
+  APPLE_TEAM_ID: 5AX67R7RAL
+  BUNDLE_ID: com.maxymibus.bro
+
+jobs:
+  testflight:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      # App Store Connect only accepts builds from Xcode 26 (iOS 26 SDK) or later.
+      - name: Use Xcode 26
+        run: |
+          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$XC" ]; then echo "No Xcode 26 on this runner. Installed:"; ls -d /Applications/Xcode*.app; exit 1; fi
+          sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # The lockfile was made on a PC that uses a company mirror of npm; point it at the public registry.
+      - name: Install packages
+        run: |
+          sed -i '' 's#https://ms-feed-25.pkgs.visualstudio.com/1es-public/_packaging/npm-public/npm/registry/#https://registry.npmjs.org/#g' package-lock.json
+          npm ci --no-audit --no-fund
+
+      - name: Version and build number
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+          MARKETING_VERSION: ${{ inputs.marketing_version || '1.0' }}
+        run: |
+          node -e "
+            const fs=require('fs'); const j=JSON.parse(fs.readFileSync('app.json','utf8'));
+            j.expo.version=process.env.MARKETING_VERSION; j.expo.ios.buildNumber=process.env.BUILD_NUMBER;
+            j.expo.ios.bundleIdentifier=process.env.BUNDLE_ID; j.expo.ios.appleTeamId=process.env.APPLE_TEAM_ID;
+            fs.writeFileSync('app.json', JSON.stringify(j,null,2));"
+
+      - name: Create the iOS project
+        run: npx expo prebuild --platform ios --clean --no-install && cd ios && pod install
+
+      - name: App Store Connect API key
+        env:
+          APPSTORE_P8: ${{ secrets.APPSTORE_P8 }}
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s\n' "$APPSTORE_P8" > "$RUNNER_TEMP/keys/AuthKey_${APPSTORE_KEY_ID}.p8"
+          grep -q "BEGIN PRIVATE KEY" "$RUNNER_TEMP/keys/AuthKey_${APPSTORE_KEY_ID}.p8" || { echo "APPSTORE_P8 secret is missing or not a .p8 key"; exit 1; }
+
+      # Each cloud Mac makes a new "Created via API" development certificate and Apple caps how many a team
+      # can have. Revoke the old cloud-made ones first (same step as weself; only those certificates are touched).
+      - name: Register bundle ID, remove old cloud signing certificates
+        env:
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/asc" && "$RUNNER_TEMP/asc/bin/pip" install -q pyjwt cryptography requests
+          "$RUNNER_TEMP/asc/bin/python" - <<'PY'
+          import os, time, jwt, requests
+          key = open(os.path.join(os.environ["RUNNER_TEMP"], "keys", f"AuthKey_{os.environ['APPSTORE_KEY_ID']}.p8")).read()
+          now = int(time.time())
+          token = jwt.encode({"iss": os.environ["APPSTORE_ISSUER_ID"], "iat": now, "exp": now + 600, "aud": "appstoreconnect-v1"},
+                             key, algorithm="ES256", headers={"kid": os.environ["APPSTORE_KEY_ID"], "typ": "JWT"})
+          h = {"Authorization": f"Bearer {token}"}
+          # Register the bundle ID once, so App Store Connect offers it under New App.
+          bid = os.environ["BUNDLE_ID"]
+          found = requests.get(f"https://api.appstoreconnect.apple.com/v1/bundleIds?filter[identifier]={bid}", headers=h, timeout=30).json().get("data", [])
+          if not any(b["attributes"]["identifier"] == bid for b in found):
+              r = requests.post("https://api.appstoreconnect.apple.com/v1/bundleIds", headers=h, timeout=30,
+                                json={"data": {"type": "bundleIds", "attributes": {"identifier": bid, "name": "Bro", "platform": "IOS"}}})
+              print("bundle ID registered" if r.status_code == 201 else f"bundle ID not registered ({r.status_code}): {r.text[:300]}")
+          url = "https://api.appstoreconnect.apple.com/v1/certificates?limit=200&filter[certificateType]=DEVELOPMENT,IOS_DEVELOPMENT"
+          certs = requests.get(url, headers=h, timeout=30).json().get("data", [])
+          ours = [c for c in certs if "Created via API" in (c["attributes"].get("name") or "") + (c["attributes"].get("displayName") or "")]
+          print(f"{len(certs)} development certificates, {len(ours)} made by cloud builds")
+          for c in ours:
+              r = requests.delete(f"https://api.appstoreconnect.apple.com/v1/certificates/{c['id']}", headers=h, timeout=30)
+              print("revoked" if r.status_code == 204 else f"could not revoke ({r.status_code})")
+          PY
+
+      - name: Archive
+        env:
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+        working-directory: ios
+        run: |
+          WS=$(ls -d *.xcworkspace | head -1); SCHEME="${WS%.xcworkspace}"
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_${APPSTORE_KEY_ID}.p8" \
+            -authenticationKeyID "$APPSTORE_KEY_ID" \
+            -authenticationKeyIssuerID "$APPSTORE_ISSUER_ID" \
+            CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            archive | tail -200
+          test -d "$RUNNER_TEMP/App.xcarchive" || { echo "Archive failed"; exit 1; }
+
+      - name: Upload to TestFlight
+        env:
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+        run: |
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_${APPSTORE_KEY_ID}.p8" \
+            -authenticationKeyID "$APPSTORE_KEY_ID" \
+            -authenticationKeyIssuerID "$APPSTORE_ISSUER_ID"
+          echo "Uploaded build ${{ github.run_number }}. It shows in TestFlight after Apple's processing (usually 5–30 minutes)."
+
+      - name: Remove the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"

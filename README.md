@@ -17,7 +17,11 @@ Status: sign in to Aula with MitID (Settings → Sign in with MitID) to see your
 3. Scan the QR code with the iPhone camera. Bro opens inside Expo Go.
 4. In the app, go to **Settings** and paste a Claude API key from https://platform.claude.com/settings/keys. Without a key the app shows the Danish originals.
 
-The PC must stay on while you use the app this way. To install Bro as a normal app that runs on its own, you need an Apple Developer account ($99/year) and an EAS build (`npx eas-cli@latest build -p ios`).
+The PC must stay on while you use the app this way.
+
+## Install it as a real app (TestFlight)
+
+Same as weself: `.github/workflows/ios-testflight.yml` builds Bro on a GitHub Mac and uploads it to TestFlight on every push (or Actions → *iOS → TestFlight* → Run workflow). It needs the secrets `APPSTORE_P8`, `APPSTORE_KEY_ID`, `APPSTORE_ISSUER_ID` (the same key as weself) and an app record in App Store Connect with bundle ID `com.maxymibus.bro`.
 
 ## How it's built
 
