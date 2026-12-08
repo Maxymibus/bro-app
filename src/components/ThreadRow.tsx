@@ -20,7 +20,8 @@ export function ThreadRow({ thread }: { thread: Thread }) {
   const last = thread.messages[thread.messages.length - 1];
   const preview = useTranslated(last?.textDanish);
   const c = colorFor(thread.childIds[0]);
-  const initials = last.sender
+  const sender = last?.sender || 'Aula';
+  const initials = sender
     .split(' ')
     .map((w) => w[0])
     .join('')
@@ -41,9 +42,9 @@ export function ThreadRow({ thread }: { thread: Thread }) {
       <View style={{ flex: 1, gap: 4 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
           <T weight="bold" style={{ fontSize: 14, flexShrink: 1 }} numberOfLines={1}>
-            {last.sender}
+            {sender}
           </T>
-          <T style={{ fontSize: 12, color: colors.muted }}>{when(last.sentAt)}</T>
+          <T style={{ fontSize: 12, color: colors.muted }}>{last ? when(last.sentAt) : ''}</T>
         </View>
         <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
           {thread.childIds.map((id) => (
@@ -52,7 +53,7 @@ export function ThreadRow({ thread }: { thread: Thread }) {
           {thread.unread && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.purple }} />}
         </View>
         <T style={{ fontSize: 13.5, lineHeight: 19, color: colors.inkSoft }} numberOfLines={2}>
-          {preview.text ?? (preview.error ? last.textDanish : 'Translating…')}
+          {!last ? thread.subject : preview.text ?? (preview.error ? (last?.textDanish ?? '') : 'Translating…')}
         </T>
       </View>
     </Pressable>

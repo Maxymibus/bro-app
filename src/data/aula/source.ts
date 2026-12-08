@@ -64,7 +64,8 @@ export function createAulaSource(): AulaSource {
     const id = String(raw.id);
     const data = await aula.messages(raw.id);
     const messages: Message[] = (data.messages ?? [])
-      .filter((m) => !m.messageType || m.messageType === 'Message')
+      // Keep real messages; Aula also lists system entries (someone added, thread moved) that have no text.
+      .filter((m) => m && (!m.messageType || /message/i.test(m.messageType) || textOf(m.text)))
       .map((m, i) => ({
         id: m.id ?? `${id}-${i}`,
         threadId: id,
@@ -75,6 +76,19 @@ export function createAulaSource(): AulaSource {
         fromMe: mine.has((m.sender?.fullName ?? '').trim().toLowerCase()),
       }))
       .sort((a, b) => a.sentAt.localeCompare(b.sentAt));
+    // Never leave a thread empty: the lists show its latest message.
+    if (messages.length === 0) {
+      const sender = raw.lastMessage?.sender?.fullName ?? 'Aula';
+      messages.push({
+        id: `${id}-latest`,
+        threadId: id,
+        sender,
+        senderRole: '',
+        sentAt: raw.lastMessage?.sendDateTime ?? raw.latestMessage?.sendDateTime ?? new Date().toISOString(),
+        textDanish: data.subject ?? raw.subject ?? '',
+        fromMe: mine.has(sender.trim().toLowerCase()),
+      });
+    }
     const thread: Thread = { id, subject: data.subject ?? raw.subject ?? '', childIds: childIdsFor(raw, all), unread: !raw.read, messages };
     threadCache.set(id, thread);
     return thread;
