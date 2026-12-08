@@ -34,13 +34,14 @@ jobs:
         run: npx expo prebuild --platform ios --clean --no-install && cd ios && pod install
 
       # Release configuration, so the JS bundle is embedded exactly like the TestFlight build.
+      # Signed to run locally (not CODE_SIGNING_ALLOWED=NO), so the app keeps its keychain entitlement like on a phone.
       - name: Build for the simulator
         working-directory: ios
         run: |
           WS=$(ls -d *.xcworkspace | head -1); SCHEME="${WS%.xcworkspace}"
           xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build | tail -50
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= build | tail -50
 
       - name: Launch and collect logs
         run: |
@@ -54,14 +55,16 @@ jobs:
           LOGPID=$!
           sleep 3
           xcrun simctl launch "$UDID" com.maxymibus.bro || true
-          sleep 40
+          sleep 25
+          xcrun simctl io "$UDID" screenshot logs/screen-25s.png || true
+          sleep 15
           xcrun simctl io "$UDID" screenshot logs/screen.png || true
           kill $LOGPID || true
           cp ~/Library/Logs/DiagnosticReports/Bro* logs/ 2>/dev/null || true
           echo "=== crash reports ==="; ls -la logs
           for f in logs/Bro*; do [ -f "$f" ] && head -120 "$f"; done
           echo "=== console (errors) ==="
-          grep -iE "error|exception|fatal|terminat|abort|unhandled|crash" logs/console.txt | head -80
+          grep -E "Bro\[" logs/console.txt | grep -iE "javascript|exception|fatal|terminat|abort|unhandled|crash|RCT" | head -80
 
       - uses: actions/upload-artifact@v4
         if: always()
