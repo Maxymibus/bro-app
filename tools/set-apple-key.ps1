@@ -6,6 +6,8 @@
 param([switch]$NoBrowser)
 $ErrorActionPreference = 'Stop'
 $repo = 'Maxymibus/bro-app'
+# Use the Maxymibus GitHub login for this script only, whichever gh account is active.
+$env:GH_TOKEN = (gh auth token --user Maxymibus)
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName Microsoft.VisualBasic
 
