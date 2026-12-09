@@ -8,7 +8,7 @@ import { Button, Card, Header, SectionLabel, T } from '../components/ui';
 import { buildIcs } from '../calendar/ics';
 import { useApp } from '../state/AppContext';
 import { colors } from '../theme';
-import { toParent } from '../translate/claude';
+import { toParent } from '../translate';
 
 function Check({ on, label, onPress }: { on: boolean; label: string; onPress: () => void }) {
   return (

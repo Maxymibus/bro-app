@@ -2,7 +2,6 @@ import * as SecureStore from 'expo-secure-store';
 
 const KEYS = {
   language: 'bro.language',
-  apiKey: 'bro.anthropic_api_key',
   onboarded: 'bro.onboarded',
 };
 
@@ -31,14 +30,6 @@ export async function getLanguage(): Promise<Language> {
 
 export function setLanguage(code: string) {
   return SecureStore.setItemAsync(KEYS.language, code);
-}
-
-export function getApiKey() {
-  return SecureStore.getItemAsync(KEYS.apiKey);
-}
-
-export function setApiKey(key: string) {
-  return key ? SecureStore.setItemAsync(KEYS.apiKey, key.trim()) : SecureStore.deleteItemAsync(KEYS.apiKey);
 }
 
 export async function isOnboarded() {

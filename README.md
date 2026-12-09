@@ -15,7 +15,7 @@ Status: sign in to Aula with MitID (Settings → Sign in with MitID) to see your
    ```
 
 3. Scan the QR code with the iPhone camera. Bro opens inside Expo Go.
-4. In the app, go to **Settings** and paste a Claude API key from https://platform.claude.com/settings/keys. Without a key the app shows the Danish originals.
+4. Translation works with nothing to set up: the build carries the relay address (see below). Without it the app shows the Danish originals.
 
 The PC must stay on while you use the app this way.
 
@@ -27,9 +27,9 @@ Same as weself: `.github/workflows/ios-testflight.yml` builds Bro on a GitHub Ma
 
 - Expo SDK 57, Expo Router, TypeScript. Screens are in `src/app/`.
 - `src/data/types.ts`: the `AulaSource` interface. `src/data/demo.ts` is the example data; a real Aula source will implement the same interface.
-- `src/translate/claude.ts`: translation with Claude (`claude-opus-5-5`, low effort, server-side refusal fallback on). Translations are cached in memory.
+- `src/translate/index.ts`: translation through Bro's relay (`relay/`), an Azure App Service that calls Azure OpenAI (`gpt-5.4-mini`, EU data zone) with its managed identity. No API keys: the app proves itself with a relay secret that GitHub Actions puts into the build. Translations are cached in memory.
 - `src/calendar/ics.ts`: builds an `.ics` file that the iPhone share sheet can add to Calendar, Google or Outlook.
-- Secrets (the Claude key, later the Aula tokens) are kept in the iPhone keychain through `expo-secure-store`.
+- Secrets (the Aula tokens) are kept in the iPhone keychain through `expo-secure-store`.
 
 ## How the Aula sign-in works
 

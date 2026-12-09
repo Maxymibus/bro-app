@@ -1,29 +1,14 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import { Icon } from '../../components/Icon';
 import { Button, Card, Header, SectionLabel, T } from '../../components/ui';
-import { getApiKey, LANGUAGES, setApiKey, setOnboarded } from '../../settings/store';
+import { LANGUAGES, setOnboarded } from '../../settings/store';
 import { useApp } from '../../state/AppContext';
-import { colors, font } from '../../theme';
+import { colors } from '../../theme';
 
 export default function Settings() {
   const { language, setLanguage, children, signedIn, signOut } = useApp();
-  const [key, setKey] = useState('');
-  const [hasKey, setHasKey] = useState(false);
-  const [saved, setSaved] = useState(false);
-
-  useEffect(() => {
-    getApiKey().then((k) => setHasKey(!!k));
-  }, []);
-
-  const saveKey = async () => {
-    await setApiKey(key);
-    setHasKey(!!key.trim());
-    setKey('');
-    setSaved(true);
-  };
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.ground }} contentContainerStyle={{ paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
@@ -61,26 +46,11 @@ export default function Settings() {
           ))}
         </Card>
 
-        <SectionLabel>Translation (Claude)</SectionLabel>
-        <Card style={{ gap: 10 }}>
+        <SectionLabel>Translation</SectionLabel>
+        <Card>
           <T style={{ fontSize: 13, color: colors.inkSoft, lineHeight: 19 }}>
-            {hasKey ? 'A Claude API key is saved in this iPhone\'s keychain.' : 'Paste a Claude API key from platform.claude.com/settings/keys. It is stored only in this iPhone\'s keychain.'}
+            Messages and replies are translated by Azure OpenAI through Bro&apos;s own relay. Nothing to set up.
           </T>
-          <TextInput
-            value={key}
-            onChangeText={(t) => {
-              setKey(t);
-              setSaved(false);
-            }}
-            placeholder={hasKey ? 'Paste a new key to replace it' : 'sk-ant-…'}
-            placeholderTextColor={colors.muted}
-            autoCapitalize="none"
-            autoCorrect={false}
-            secureTextEntry
-            accessibilityLabel="Claude API key"
-            style={{ height: 48, borderRadius: 14, borderWidth: 1, borderColor: colors.lineStrong, paddingHorizontal: 12, fontFamily: font.regular, fontSize: 15, color: colors.ink, backgroundColor: '#F9F8FD' }}
-          />
-          <Button label={saved ? 'Saved' : 'Save key'} onPress={saveKey} disabled={!key.trim()} />
         </Card>
 
         <SectionLabel>Aula</SectionLabel>

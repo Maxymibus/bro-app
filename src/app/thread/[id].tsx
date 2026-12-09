@@ -9,7 +9,7 @@ import { Button, ChildTag, Header, T } from '../../components/ui';
 import type { Message, Thread } from '../../data/types';
 import { useApp, useTranslated } from '../../state/AppContext';
 import { colors, font } from '../../theme';
-import { toDanish } from '../../translate/claude';
+import { toDanish } from '../../translate';
 
 function Bubble({ m }: { m: Message }) {
   const { language } = useApp();
@@ -34,8 +34,8 @@ function Bubble({ m }: { m: Message }) {
         {m.sender} {m.senderRole ? <T style={{ fontSize: 13, color: colors.muted }}>· {m.senderRole}</T> : null}
       </T>
       {body ? <T style={{ fontSize: 14.5, lineHeight: 22 }}>{body}</T> : <ActivityIndicator color={colors.purple} />}
-      {t.error === 'NO_API_KEY' && !showDanish && (
-        <T style={{ fontSize: 12, color: colors.muted }}>Add a Claude API key in Settings to translate.</T>
+      {t.error && !showDanish && (
+        <T style={{ fontSize: 12, color: colors.muted }}>Couldn&apos;t translate right now. Showing the Danish original.</T>
       )}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <T style={{ fontSize: 11.5, color: colors.muted }}>{showDanish ? 'Original · Danish' : 'Translated from Danish'}</T>
@@ -76,7 +76,7 @@ export default function ThreadScreen() {
     const timer = setTimeout(() => {
       toDanish(text, language.name)
         .then((t) => setTranslation({ for: text, text: t }))
-        .catch((e: Error) => setNote(e.message === 'NO_API_KEY' ? 'Add a Claude API key in Settings to translate.' : 'Translation failed. Try again.'));
+        .catch((e: Error) => setNote('Translation failed. Try again.'));
     }, 700);
     return () => clearTimeout(timer);
   }, [draft, language.name]);

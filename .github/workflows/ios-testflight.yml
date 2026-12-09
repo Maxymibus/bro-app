@@ -9,7 +9,7 @@ name: iOS → TestFlight
 on:
   push:
     branches: [main, feat/first-app]
-    paths-ignore: ['.github/workflows/ios-sim-smoke.yml', '.github/workflows/asc-status.yml', 'tools/**', 'README.md', 'THIRD_PARTY_NOTICES.md']
+    paths-ignore: ['.github/workflows/ios-sim-smoke.yml', '.github/workflows/asc-status.yml', 'tools/**', 'README.md', 'THIRD_PARTY_NOTICES.md', 'relay/**']
   workflow_dispatch:
     inputs:
       marketing_version:
@@ -108,8 +108,12 @@ jobs:
         env:
           APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
           APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          # The JS bundle is made during the archive; Expo builds these into it (translation relay on Azure).
+          EXPO_PUBLIC_BRO_RELAY_URL: ${{ secrets.BRO_RELAY_URL }}
+          EXPO_PUBLIC_BRO_RELAY_KEY: ${{ secrets.BRO_RELAY_KEY }}
         working-directory: ios
         run: |
+          [ -n "$EXPO_PUBLIC_BRO_RELAY_URL" ] || echo "::warning::BRO_RELAY_URL secret missing: the app will show Danish originals only"
           WS=$(ls -d *.xcworkspace | head -1); SCHEME="${WS%.xcworkspace}"
           xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release \
             -destination 'generic/platform=iOS' \

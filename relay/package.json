@@ -1,0 +1,8 @@
+{
+  "name": "bro-relay",
+  "private": true,
+  "description": "Bro's translation relay: the app calls this, this calls Azure OpenAI with its managed identity.",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=22" }
+}
