@@ -5,13 +5,35 @@ const stamp = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, '').
 
 const escape = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 
-// Lines longer than 75 octets must be folded; folding by characters keeps it simple and valid enough for calendar apps.
-const fold = (line: string) => line.match(/.{1,70}/g)?.join('\r\n ') ?? line;
+// Lines longer than 75 bytes must be folded (RFC 5545). Google Calendar's importer is strict about this, and
+// translated text (Ukrainian, Arabic…) uses 2–3 bytes per letter, so count UTF-8 bytes, never split a letter.
+const utf8 = (ch: string) => {
+  const c = ch.codePointAt(0) ?? 0;
+  return c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
+};
+const fold = (line: string) => {
+  const out: string[] = [];
+  let cur = '';
+  let bytes = 0;
+  for (const ch of line) {
+    const n = utf8(ch);
+    // The first line may hold 75 bytes; continuation lines start with a space, so 74.
+    if (bytes + n > (out.length ? 74 : 75)) {
+      out.push(cur);
+      cur = '';
+      bytes = 0;
+    }
+    cur += ch;
+    bytes += n;
+  }
+  out.push(cur);
+  return out.join('\r\n ');
+};
 
 export function buildIcs(events: (CalendarEvent & { displayTitle: string; displayNotes?: string })[], kids: Child[]): string {
   const name = (id: string) => kids.find((k) => k.id === id)?.name ?? '';
   const now = stamp(new Date().toISOString());
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Bro//School schedule//EN', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:School (Bro)'];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Bro//School schedule//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:School (Bro)'];
   for (const e of events) {
     lines.push(
       'BEGIN:VEVENT',

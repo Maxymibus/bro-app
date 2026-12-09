@@ -47,7 +47,7 @@ export default function Export() {
       const tr = async (s?: string) => (s && translated ? toParent(s, language.name).catch(() => s) : s);
       const withText = await Promise.all(events.map(async (e) => ({ ...e, displayTitle: (await tr(e.title)) ?? e.title, displayNotes: await tr(e.notes) })));
 
-      const file = new File(Paths.cache, 'school-schedule.ics');
+      const file = new File(Paths.cache, 'School (Bro).ics');
       file.create({ overwrite: true });
       file.write(buildIcs(withText, children));
 
@@ -108,9 +108,15 @@ export default function Export() {
 
         <Button label={busy ? 'Preparing…' : 'Add to calendar'} onPress={share} disabled={busy || picked.length === 0} icon={<Icon name="download" color="#FFFFFF" size={18} width={2.2} />} />
         {status ? <T style={{ fontSize: 13, color: colors.muted }}>{status}</T> : null}
-        <T style={{ fontSize: 12.5, color: colors.muted, lineHeight: 19 }}>
-          The share sheet opens. Choose Calendar to add the events on this iPhone, or send the .ics file to Google Calendar or Outlook.
-        </T>
+        <Card style={{ gap: 8 }}>
+          <SectionLabel>Into Google Calendar</SectionLabel>
+          <T style={{ fontSize: 13, color: colors.inkSoft, lineHeight: 19 }}>
+            Easiest: if your Google account is on this iPhone (Settings › Calendar › Accounts), choose Calendar in the share sheet, tap Add All and pick your Google calendar. The events then show up in Google Calendar everywhere.
+          </T>
+          <T style={{ fontSize: 13, color: colors.inkSoft, lineHeight: 19 }}>
+            Or mail the file to yourself and on a computer open calendar.google.com › Settings › Import & export › Import.
+          </T>
+        </Card>
       </View>
     </ScrollView>
   );
