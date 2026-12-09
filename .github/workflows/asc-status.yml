@@ -1,5 +1,5 @@
 # Shows Bro's latest builds in App Store Connect: processing state, TestFlight state, and whether
-# the "Me" group has them. Read-only. Manual: Actions → "App Store Connect status".
+# the "Me" group has them. Read-only. Runs on a push that changes this file (or Actions → "App Store Connect status").
 name: App Store Connect status
 
 on:
