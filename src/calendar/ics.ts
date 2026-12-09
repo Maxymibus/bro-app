@@ -30,18 +30,30 @@ const fold = (line: string) => {
   return out.join('\r\n ');
 };
 
-export function buildIcs(events: (CalendarEvent & { displayTitle: string; displayNotes?: string })[], kids: Child[]): string {
+type IcsOptions = {
+  name?: string; // calendar name shown in Google or iPhone Calendar
+  prefixChild?: boolean; // "Ada: Swimming": useful when several children share one calendar
+  live?: boolean; // a subscribed calendar: ask apps to re-read it every hour
+};
+
+export function buildIcs(
+  events: (CalendarEvent & { displayTitle: string; displayNotes?: string })[],
+  kids: Child[],
+  { name: calName = 'School (Bro)', prefixChild = true, live = false }: IcsOptions = {},
+): string {
   const name = (id: string) => kids.find((k) => k.id === id)?.name ?? '';
   const now = stamp(new Date().toISOString());
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Bro//School schedule//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:School (Bro)'];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Bro//School schedule//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', fold(`X-WR-CALNAME:${escape(calName)}`)];
+  if (live) lines.push('REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H');
   for (const e of events) {
+    const title = prefixChild ? `${name(e.childId)}: ${e.displayTitle}` : e.displayTitle;
     lines.push(
       'BEGIN:VEVENT',
       `UID:${e.id}@bro.local`,
       `DTSTAMP:${now}`,
       `DTSTART:${stamp(e.start)}`,
       `DTEND:${stamp(e.end)}`,
-      fold(`SUMMARY:${escape(`${name(e.childId)}: ${e.displayTitle}`)}`),
+      fold(`SUMMARY:${escape(title)}`),
     );
     if (e.location) lines.push(fold(`LOCATION:${escape(e.location)}`));
     const desc = [e.displayNotes, e.displayTitle !== e.title ? `Dansk: ${e.title}` : ''].filter(Boolean).join('\n');

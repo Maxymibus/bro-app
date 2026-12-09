@@ -2,8 +2,7 @@
 // The relay address and its secret are put into the build by GitHub Actions (EXPO_PUBLIC_ variables);
 // nothing to type on the phone. Message text goes only to the relay and Azure OpenAI.
 
-const RELAY = (process.env.EXPO_PUBLIC_BRO_RELAY_URL ?? '').replace(/\/+$/, '');
-const RELAY_KEY = process.env.EXPO_PUBLIC_BRO_RELAY_KEY ?? '';
+import { RELAY, RELAY_KEY } from '../relay';
 
 const cache = new Map<string, string>();
 

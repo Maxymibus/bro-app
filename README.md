@@ -38,3 +38,8 @@ Same as weself: `.github/workflows/ios-testflight.yml` builds Bro on a GitHub Ma
 - `src/data/aula/client.ts` calls `https://www.aula.dk/api/v{N}/`, probing for the API version when Aula moves it (it changes 1–2 times a year). `src/data/aula/source.ts` maps children, threads and calendar onto the app's own types. It only reads; it never changes anything in Aula.
 - Logic and constants are adapted from [aula-mcp](https://github.com/JLervad/aula-mcp) (MIT).
 - This is unofficial and uses your own login on your own phone. If Aula changes its login or API, this part may stop working until it is updated.
+
+## Live Google calendars
+
+Export screen → **Live in Google Calendar** makes one calendar per child ("Ada – School"). The relay keeps each as an `.ics` file at a secret link (`/feed/<256-bit id>.ics`, stored under `/home/data/feeds` on the App Service); Google Calendar subscribes to it. Bro uploads a fresh copy (2 weeks back, 10 weeks ahead) each time it opens or comes to the front; Google re-reads subscribed calendars every few hours. **Stop live calendars** deletes the files, so the links stop working.
+
