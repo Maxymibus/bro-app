@@ -33,11 +33,8 @@ az resource update -g $RG -n $AOAI --resource-type Microsoft.CognitiveServices/a
 AOAI_ID=$(az cognitiveservices account show -g $RG -n $AOAI --query id -o tsv)
 AOAI_ENDPOINT=$(az cognitiveservices account show -g $RG -n $AOAI --query properties.endpoint -o tsv)
 
-if ! az cognitiveservices account deployment show -g $RG -n $AOAI --deployment-name $DEPLOYMENT -o none 2>/dev/null; then
-  az cognitiveservices account deployment create -g $RG -n $AOAI --deployment-name $DEPLOYMENT \
-    --model-format OpenAI --model-name $DEPLOYMENT --model-version $MODEL_VERSION \
-    --sku-name DataZoneStandard --sku-capacity 20 -o none
-fi
+# Create or update (same call): 100K tokens/minute so a whole chat translates at once. Pay per token, so no extra cost.
+az cognitiveservices account deployment create -g $RG -n $AOAI --deployment-name $DEPLOYMENT   --model-format OpenAI --model-name $DEPLOYMENT --model-version $MODEL_VERSION   --sku-name DataZoneStandard --sku-capacity 100 -o none
 
 echo "== App Service $APP (F1, free)"
 az appservice plan show -g $RG -n $PLAN -o none 2>/dev/null ||

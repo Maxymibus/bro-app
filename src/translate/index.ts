@@ -7,21 +7,57 @@ const RELAY_KEY = process.env.EXPO_PUBLIC_BRO_RELAY_KEY ?? '';
 
 const cache = new Map<string, string>();
 
-async function translate(text: string, from: string, to: string): Promise<string> {
+// A chat opens with many messages at once: send at most three to the relay at a time.
+const MAX_IN_FLIGHT = 3;
+let inFlight = 0;
+const waiting: (() => void)[] = [];
+async function slot<T>(work: () => Promise<T>): Promise<T> {
+  if (inFlight >= MAX_IN_FLIGHT) await new Promise<void>((go) => waiting.push(go));
+  inFlight++;
+  try {
+    return await work();
+  } finally {
+    inFlight--;
+    waiting.shift()?.();
+  }
+}
+
+// The same text asked twice while the first is still running shares one request.
+const pending = new Map<string, Promise<string>>();
+
+async function ask(text: string, from: string, to: string): Promise<string> {
+  for (let attempt = 0; ; attempt++) {
+    const r = await fetch(`${RELAY}/translate`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-bro-key': RELAY_KEY },
+      body: JSON.stringify({ text, from, to }),
+    });
+    const j = (await r.json().catch(() => ({}))) as { text?: string; error?: string };
+    if (r.ok && j.text) return j.text;
+    // Busy or a hiccup on the way: try twice more before showing the Danish original.
+    if (attempt < 2 && (r.status >= 500 || r.status === 429)) {
+      await new Promise((go) => setTimeout(go, 3000 * (attempt + 1)));
+      continue;
+    }
+    throw new Error(j.error ?? `HTTP_${r.status}`);
+  }
+}
+
+function translate(text: string, from: string, to: string): Promise<string> {
   const cacheKey = `${from}>${to}:${text}`;
   const hit = cache.get(cacheKey);
-  if (hit) return hit;
-  if (!RELAY || !RELAY_KEY) throw new Error('NOT_SET_UP');
-
-  const r = await fetch(`${RELAY}/translate`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-bro-key': RELAY_KEY },
-    body: JSON.stringify({ text, from, to }),
-  });
-  const j = (await r.json().catch(() => ({}))) as { text?: string; error?: string };
-  if (!r.ok || !j.text) throw new Error(j.error ?? `HTTP_${r.status}`);
-  cache.set(cacheKey, j.text);
-  return j.text;
+  if (hit) return Promise.resolve(hit);
+  if (!RELAY || !RELAY_KEY) return Promise.reject(new Error('NOT_SET_UP'));
+  const running = pending.get(cacheKey);
+  if (running) return running;
+  const p = slot(() => ask(text, from, to))
+    .then((out) => {
+      cache.set(cacheKey, out);
+      return out;
+    })
+    .finally(() => pending.delete(cacheKey));
+  pending.set(cacheKey, p);
+  return p;
 }
 
 export function toParent(textDanish: string, language: string) {

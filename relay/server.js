@@ -9,6 +9,9 @@ const PORT = process.env.PORT || 8080;
 const KEY = process.env.BRO_RELAY_KEY || '';
 const ENDPOINT = (process.env.AZURE_OPENAI_ENDPOINT || '').replace(/\/+$/, '');
 const DEPLOYMENT = process.env.AZURE_OPENAI_DEPLOYMENT || 'gpt-5.4-mini';
+// Translation needs no reasoning; 'none' keeps answers fast and uses fewer tokens of the per-minute limit.
+const EFFORT = process.env.AZURE_OPENAI_REASONING_EFFORT || 'none';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const SYSTEM = `You translate messages between a Danish school or daycare and a parent.
 Translate faithfully and naturally. Keep names, dates, times, places and class names as they are.
@@ -28,19 +31,33 @@ async function accessToken() {
 }
 
 async function translate(text, from, to) {
-  const r = await fetch(`${ENDPOINT}/openai/v1/chat/completions`, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${await accessToken()}`, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      model: DEPLOYMENT,
-      reasoning_effort: 'low',
-      max_completion_tokens: 4000,
-      messages: [
-        { role: 'system', content: SYSTEM },
-        { role: 'user', content: `Translate from ${from} to ${to}:\n\n${text}` },
-      ],
-    }),
+  // Azure counts max_completion_tokens against the per-minute limit up front, so ask only for what the
+  // translation can need (about one token per 2 characters, plus room).
+  const maxTokens = Math.min(8000, 300 + Math.ceil(text.length / 2) * 2);
+  const body = JSON.stringify({
+    model: DEPLOYMENT,
+    reasoning_effort: EFFORT,
+    max_completion_tokens: maxTokens,
+    messages: [
+      { role: 'system', content: SYSTEM },
+      { role: 'user', content: `Translate from ${from} to ${to}:
+
+${text}` },
+    ],
   });
+  let r;
+  // Busy (429) or briefly unavailable: wait as Azure asks, then try again, for up to about 40 seconds.
+  for (let attempt = 0; ; attempt++) {
+    r = await fetch(`${ENDPOINT}/openai/v1/chat/completions`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${await accessToken()}`, 'content-type': 'application/json' },
+      body,
+    });
+    if (![429, 500, 503].includes(r.status) || attempt === 5) break;
+    const wait = Number(r.headers.get('retry-after-ms')) || Number(r.headers.get('retry-after')) * 1000 || 2000 * (attempt + 1);
+    await r.body?.cancel();
+    await sleep(Math.min(wait, 15_000) + Math.random() * 500);
+  }
   if (!r.ok) throw new Error(`openai ${r.status} ${(await r.text()).slice(0, 300)}`);
   const j = await r.json();
   const choice = j.choices?.[0];
