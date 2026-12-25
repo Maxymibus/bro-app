@@ -21,7 +21,7 @@ The PC must stay on while you use the app this way.
 
 ## Install it as a real app (TestFlight)
 
-Same as weself: `.github/workflows/ios-testflight.yml` builds Bro on a GitHub Mac and uploads it to TestFlight on every push (or Actions → *iOS → TestFlight* → Run workflow). It needs the secrets `APPSTORE_P8`, `APPSTORE_KEY_ID`, `APPSTORE_ISSUER_ID` (the same key as weself) and an app record in App Store Connect with bundle ID `com.maxymibus.bro`.
+Same as weself: `.github/workflows/ios-testflight.yml` builds Bro on a GitHub Mac and uploads it to TestFlight when you start it: Actions → *iOS → TestFlight* → Run workflow, on the branch you want. It does not start by itself, because each Mac build costs money. It needs the secrets `APPSTORE_P8`, `APPSTORE_KEY_ID`, `APPSTORE_ISSUER_ID` (the same key as weself) and an app record in App Store Connect with bundle ID `com.maxymibus.bro`.
 
 ## How it's built
 
