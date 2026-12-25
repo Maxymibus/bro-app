@@ -1,15 +1,12 @@
 # Bro iOS → TestFlight. Same approach as weself/miself: a GitHub Mac builds the app, signs it with Xcode
 # automatic signing through the App Store Connect API key, and uploads it to TestFlight. No Mac needed.
-# Runs on every push to main and feat/first-app, or by hand: Actions → "iOS → TestFlight" → Run workflow.
+# Runs by hand only, because a Mac build costs about $2: Actions, iOS to TestFlight, Run workflow.
 #
 # Secrets (same values as in Maxymibus/weself): APPSTORE_P8, APPSTORE_KEY_ID, APPSTORE_ISSUER_ID.
 # Before the first run: the app record must exist in App Store Connect with bundle ID com.maxymibus.bro.
 name: iOS → TestFlight
 
 on:
-  push:
-    branches: [main, feat/first-app]
-    paths-ignore: ['.github/workflows/ios-sim-smoke.yml', '.github/workflows/asc-status.yml', 'tools/**', 'README.md', 'THIRD_PARTY_NOTICES.md', 'relay/**']
   workflow_dispatch:
     inputs:
       marketing_version:
