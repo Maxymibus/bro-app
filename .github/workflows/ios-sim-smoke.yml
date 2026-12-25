@@ -4,9 +4,6 @@ name: iOS simulator smoke test
 
 on:
   workflow_dispatch:
-  push:
-    branches: [feat/first-app]
-    paths: ['.github/workflows/ios-sim-smoke.yml']
 
 jobs:
   smoke:
